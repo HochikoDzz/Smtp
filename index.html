@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMTP Toolkit</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    padding: 24px; line-height: 1.5;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .subtitle { color: #94a3b8; margin-bottom: 24px; }
+  .card {
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 12px; padding: 20px; margin-bottom: 20px;
+  }
+  h3 { font-size: 16px; margin-bottom: 12px; color: #f1f5f9; }
+  .hint { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+  code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .dropzone {
+    border: 2px dashed #475569; border-radius: 8px;
+    padding: 24px; text-align: center; color: #94a3b8;
+    cursor: pointer; transition: border-color 0.2s;
+  }
+  .dropzone:hover { border-color: #3b82f6; }
+  .dropzone.dragover { border-color: #3b82f6; background: rgba(59,130,246,0.05); }
+  .btn {
+    background: #3b82f6; color: white; border: none;
+    padding: 12px 24px; border-radius: 8px; cursor: pointer;
+    font-weight: 600; font-size: 14px; transition: background 0.2s;
+  }
+  .btn:hover { background: #2563eb; }
+  .btn:disabled { background: #475569; cursor: not-allowed; }
+  .btn-secondary {
+    background: #334155; color: #e2e8f0; border: 1px solid #475569;
+  }
+  .btn-secondary:hover { background: #475569; }
+  .progress-bar {
+    width: 100%; height: 8px; background: #0f172a;
+    border-radius: 4px; overflow: hidden; margin-top: 12px;
+  }
+  .progress-fill {
+    height: 100%; background: #3b82f6; width: 0%;
+    transition: width 0.3s;
+  }
+  .log {
+    margin-top: 12px; max-height: 200px; overflow-y: auto;
+    font-family: 'Courier New', monospace; font-size: 12px;
+    color: #94a3b8; line-height: 1.6;
+  }
+  .log .ok { color: #22c55e; }
+  .log .fail { color: #ef4444; }
+  .stats { display: flex; gap: 16px; margin-bottom: 16px; }
+  .stat-box {
+    flex: 1; padding: 12px; border-radius: 8px; text-align: center;
+  }
+  .stat-box.working { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); }
+  .stat-box.failed { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); }
+  .stat-box .num { font-size: 24px; font-weight: 700; }
+  .stat-box.working .num { color: #22c55e; }
+  .stat-box.failed .num { color: #ef4444; }
+  .stat-box .label { font-size: 12px; color: #94a3b8; }
+  .server-row {
+    display: flex; align-items: center; padding: 8px 12px;
+    background: #0f172a; border-radius: 6px; margin-bottom: 6px;
+    border: 1px solid #334155;
+  }
+  .server-row input[type="checkbox"] { margin-right: 10px; }
+  .server-info { flex: 1; font-size: 13px; }
+  .server-info .host { font-weight: 600; color: #f1f5f9; }
+  .server-info .detail { color: #94a3b8; font-size: 12px; }
+  input[type="text"], input[type="email"], textarea {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid #334155; background: #0f172a;
+    color: #e2e8f0; font-size: 14px; margin-top: 4px;
+  }
+  label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 4px; }
+  .form-grid { display: grid; gap: 12px; }
+  .hidden { display: none !important; }
+  .tools-link {
+    margin-top: 20px; padding: 15px; background: #1e293b;
+    border-radius: 8px; border: 1px solid #334155;
+  }
+  .tools-link a {
+    color: #3b82f6; text-decoration: none;
+  }
+  .tools-link a:hover {
+    text-decoration: underline;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔧 SMTP Toolkit</h1>
+  <p class="subtitle">Upload combos → Auto-check → Send from valid servers</p>
+
+  <!-- STEP 1: UPLOAD -->
+  <div class="card" id="step1">
+    <h3>📁 1. Upload Combo List</h3>
+    <p class="hint">Format: <code>host|port|user|password</code> — one per line</p>
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div style="font-size: 24px;">📂</div>
+      <div>Click or drag & drop your <strong>smtp_list.txt</strong> here</div>
+    </div>
+    <input type="file" id="fileInput" accept=".txt" style="display:none;">
+    <div style="margin-top: 12px; display: flex; gap: 8px;">
+      <button class="btn" id="btnCheck" onclick="startCheck()" disabled>🚀 Start Check</button>
+      <span id="fileName" style="color: #94a3b8; font-size: 13px; align-self: center;"></span>
+    </div>
+  </div>
+
+  <!-- STEP 2: PROGRESS -->
+  <div class="card hidden" id="step2">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>⚡ 2. Checking...</h3>
+      <span id="progressText" style="color:#94a3b8; font-size:13px;">0/0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="log" id="liveLog"></div>
+  </div>
+
+  <!-- STEP 3: RESULTS -->
+  <div class="card hidden" id="step3">
+    <h3>📊 3. Results</h3>
+    <div class="stats">
+      <div class="stat-box working">
+        <div class="num" id="workingCount">0</div>
+        <div class="label">✅ Working</div>
+      </div>
+      <div class="stat-box failed">
+        <div class="num" id="failedCount">0</div>
+        <div class="label">❌ Failed</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <button class="btn btn-secondary" onclick="selectAll()">Select All</button>
+      <button class="btn btn-secondary" onclick="downloadWorking()">⬇ Download working.txt</button>
+    </div>
+    <div id="resultsList" style="max-height: 300px; overflow-y: auto;"></div>
+  </div>
+
+  <!-- STEP 4: SEND -->
+  <div class="card hidden" id="step4">
+    <h3>📧 4. Send Email</h3>
+    <div class="form-grid">
+      <div>
+        <label>From Name</label>
+        <input type="text" id="fromName" value="Support Team">
+      </div>
+      <div>
+        <label>To Email</label>
+        <input type="email" id="toEmail" placeholder="recipient@example.com">
+      </div>
+      <div>
+        <label>Subject</label>
+        <input type="text" id="subject" value="Test Email from SMTP Toolkit">
+      </div>
+      <div>
+        <label>Message Body</label>
+        <textarea id="body" rows="4">This is a test email sent via the SMTP Toolkit. Server validated and working.</textarea>
+      </div>
+      <button class="btn" onclick="sendEmails()">📨 Send from Selected Servers</button>
+    </div>
+    <div class="log" id="sendLog"></div>
+  </div>
+
+  <!-- LINK TO OTHER TOOLS ON INFINITYFREE -->
+  <div class="tools-link">
+    <h3>🔗 Other Tools</h3>
+    <p>Access more tools hosted on InfinityFree:</p>
+    <ul>
+      <li><a href="https://ton-site.infinityfreeapp.com" target="_blank">📦 Main Tools Hub</a></li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const API_URL = ""; // Même domaine pour SnapDeploy
+let fileContent = "";
+let workingServers = [];
+
+// Drag & drop
+document.getElementById('dropzone').addEventListener('dragover', e => {
+  e.preventDefault();
+  e.currentTarget.classList.add('dragover');
+});
+document.getElementById('dropzone').addEventListener('dragleave', e => {
+  e.currentTarget.classList.remove('dragover');
+});
+document.getElementById('dropzone').addEventListener('drop', e => {
+  e.preventDefault();
+  e.currentTarget.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    fileContent = e.target.result;
+    document.getElementById('fileName').textContent = file.name + " (" + fileContent.split('\n').filter(l => l.trim() && !l.startsWith('#')).length + " lines)";
+    document.getElementById('btnCheck').disabled = false;
+  };
+  reader.readAsText(file);
+}
+
+async function startCheck() {
+  if (!fileContent) return;
+
+  document.getElementById('step2').classList.remove('hidden');
+  document.getElementById('step3').classList.add('hidden');
+  document.getElementById('step4').classList.add('hidden');
+  document.getElementById('liveLog').innerHTML = "";
+  document.getElementById('btnCheck').disabled = true;
+
+  const blob = new Blob([fileContent], { type: 'text/plain' });
+  const formData = new FormData();
+  formData.append('file', blob, 'smtp_list.txt');
+
+  try {
+    const response = await fetch(API_URL + '/check', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!response.ok) throw new Error("Server error: " + response.status);
+
+    const results = await response.json();
+    showResults(results);
+  } catch (err) {
+    document.getElementById('liveLog').innerHTML += `<div class="fail">❌ Error: ${err.message}</div>`;
+    document.getElementById('btnCheck').disabled = false;
+  }
+}
+
+function showResults(results) {
+  workingServers = results.filter(r => r.status === 'working');
+  const failed = results.filter(r => r.status !== 'working');
+
+  document.getElementById('step2').classList.add('hidden');
+  document.getElementById('step3').classList.remove('hidden');
+
+  document.getElementById('workingCount').textContent = workingServers.length;
+  document.getElementById('failedCount').textContent = failed.length;
+
+  const list = document.getElementById('resultsList');
+  list.innerHTML = "";
+
+  workingServers.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'server-row';
+    row.innerHTML = `
+      <input type="checkbox" id="chk${i}" checked data-idx="${i}">
+      <div class="server-info">
+        <div class="host">${r.host}:${r.port}</div>
+        <div class="detail">${r.username} | ${r.message} | 🔒 TLS=${r.tls} | ${r.response_time_ms}ms</div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  if (workingServers.length > 0) {
+    document.getElementById('step4').classList.remove('hidden');
+  }
+
+  document.getElementById('btnCheck').disabled = false;
+}
+
+function selectAll() {
+  document.querySelectorAll('#resultsList input[type="checkbox"]').forEach(cb => cb.checked = true);
+}
+
+function downloadWorking() {
+  const text = workingServers.map(r => `${r.host}|${r.port}|${r.username}|${r.password}`).join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'working_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.txt';
+  a.click();
+}
+
+async function sendEmails() {
+  const toEmail = document.getElementById('toEmail').value;
+  if (!toEmail) { alert('Enter recipient email'); return; }
+
+  const selected = [];
+  document.querySelectorAll('#resultsList input:checked').forEach(cb => {
+    selected.push(workingServers[parseInt(cb.dataset.idx)]);
+  });
+
+  if (selected.length === 0) { alert('Select at least one server'); return; }
+
+  const log = document.getElementById('sendLog');
+  log.innerHTML = `<div style="color:#3b82f6">📨 Sending from ${selected.length} servers to ${toEmail}...</div>`;
+
+  const payload = {
+    servers: selected,
+    from_name: document.getElementById('fromName').value,
+    to_email: toEmail,
+    subject: document.getElementById('subject').value,
+    body: document.getElementById('body').value
+  };
+
+  try {
+    const response = await fetch(API_URL + '/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    data.results.forEach(r => {
+      const color = r.status === 'sent' ? '#22c55e' : '#ef4444';
+      const icon = r.status === 'sent' ? '✅' : '❌';
+      log.innerHTML += `<div style="color:${color}">${icon} ${r.server} → ${r.status}${r.error ? ' | ' + r.error : ''}</div>`;
+    });
+
+    const sent = data.results.filter(r => r.status === 'sent').length;
+    log.innerHTML += `<div style="color:#3b82f6; margin-top:8px; font-weight:600;">🎉 Done! ${sent}/${selected.length} emails sent.</div>`;
+  } catch (err) {
+    log.innerHTML += `<div class="fail">❌ Error: ${err.message}</div>`;
+  }
+}
+</script>
+</body>
+</html>
